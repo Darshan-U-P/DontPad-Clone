@@ -281,39 +281,82 @@ class Database:
 
 
 class DatabaseManager:
+    """Persistent database manager.
+
+    Local development keeps using sqlite3. Vercel must use a remote Turso
+    database; /tmp is deliberately never used as a production data store.
+    """
+
     def __init__(self):
         self.db: Optional[Database] = None
         self._local = threading.local()
         self.path: Optional[str] = None
+        self.remote = False
+
+    def _remote_config(self):
+        url = os.getenv("TURSO_DATABASE_URL", "").strip()
+        token = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+        if bool(url) != bool(token):
+            raise RuntimeError(
+                "Both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must be configured."
+            )
+        if os.getenv("VERCEL") and not (url and token):
+            raise RuntimeError(
+                "Persistent database is not configured. Add TURSO_DATABASE_URL "
+                "and TURSO_AUTH_TOKEN in Vercel Project Settings → Environment Variables. "
+                "The app will not use ephemeral /tmp storage for accounts."
+            )
+        return url, token
 
     def connect(self) -> Database:
-        if self.db is not None: return self.db
-        raw_path = os.getenv("SQLITE_DB_PATH", "/tmp/dontpad.sqlite3" if os.getenv("VERCEL") else "./dontpad.sqlite3")
-        if raw_path == ":memory:":
-            self.path = raw_path
-        else:
-            path = Path(raw_path).expanduser()
-            if not path.is_absolute(): path = Path(__file__).resolve().parent.parent / path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            self.path = str(path)
+        if self.db is not None:
+            return self.db
+
+        url, token = self._remote_config()
+        self.remote = bool(url and token)
+        if not self.remote:
+            raw_path = os.getenv("SQLITE_DB_PATH", "./dontpad.sqlite3")
+            if raw_path == ":memory:":
+                self.path = raw_path
+            else:
+                path = Path(raw_path).expanduser()
+                if not path.is_absolute():
+                    path = Path(__file__).resolve().parent.parent / path
+                path.parent.mkdir(parents=True, exist_ok=True)
+                self.path = str(path)
+
         with self.connection() as conn:
-            if self.path != ":memory:":
+            if not self.remote and self.path != ":memory:":
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.execute("PRAGMA synchronous=NORMAL")
             for name in Database.COLLECTIONS:
-                conn.execute(f'CREATE TABLE IF NOT EXISTS "vault_{name}" (id TEXT PRIMARY KEY, document TEXT NOT NULL)')
+                conn.execute(
+                    f'CREATE TABLE IF NOT EXISTS "vault_{name}" '
+                    '(id TEXT PRIMARY KEY, document TEXT NOT NULL)'
+                )
         self.db = Database(self)
         return self.db
 
     def connection(self):
+        url, token = self._remote_config()
+        if url and token:
+            try:
+                import libsql
+            except ImportError as exc:
+                raise RuntimeError(
+                    "The libsql package is required for Turso. Install requirements.txt."
+                ) from exc
+            conn = libsql.connect(database=url, auth_token=token)
+            return _RemoteConnectionContext(conn)
+
+        raw_path = os.getenv("SQLITE_DB_PATH", "./dontpad.sqlite3")
         if not self.path:
-            # Establish path and schema lazily through connect().
-            raw_path = os.getenv("SQLITE_DB_PATH", "/tmp/dontpad.sqlite3" if os.getenv("VERCEL") else "./dontpad.sqlite3")
-            path = Path(raw_path).expanduser()
             if raw_path == ":memory:":
                 self.path = raw_path
             else:
-                if not path.is_absolute(): path = Path(__file__).resolve().parent.parent / path
+                path = Path(raw_path).expanduser()
+                if not path.is_absolute():
+                    path = Path(__file__).resolve().parent.parent / path
                 path.parent.mkdir(parents=True, exist_ok=True)
                 self.path = str(path)
         conn = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
@@ -326,24 +369,76 @@ class DatabaseManager:
         return self.connect() if self.db is None else self.db
 
     def ping(self) -> bool:
-        try: self.get_db().command("ping"); return True
-        except Exception: return False
+        try:
+            self.get_db().command("ping")
+            return True
+        except Exception:
+            return False
 
     def close(self):
         self.db = None
         self.path = None
+        self.remote = False
 
 
-class _ConnectionContext:
-    def __init__(self, conn): self.conn = conn
-    def __enter__(self): return self.conn
+class _RemoteRow:
+    """sqlite3.Row-compatible access for libsql result tuples."""
+
+    def __init__(self, columns, values):
+        self._columns = [item[0] for item in (columns or [])]
+        self._values = tuple(values)
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._values[self._columns.index(key)]
+        return self._values[key]
+
+
+class _RemoteCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self.description = getattr(cursor, "description", None)
+
+    def fetchone(self):
+        row = self._cursor.fetchone()
+        return None if row is None else _RemoteRow(self.description, row)
+
+    def fetchall(self):
+        return [_RemoteRow(self.description, row) for row in self._cursor.fetchall()]
+
+
+class _RemoteConnection:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, parameters=()):
+        return _RemoteCursor(self._conn.execute(sql, parameters))
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
+class _RemoteConnectionContext:
+    def __init__(self, conn):
+        self.conn = _RemoteConnection(conn)
+
+    def __enter__(self):
+        return self.conn
+
     def __exit__(self, exc_type, exc, tb):
         try:
-            if exc_type is None: self.conn.commit()
-            else: self.conn.rollback()
+            if exc_type is None:
+                self.conn.commit()
+            else:
+                self.conn.rollback()
         finally:
             self.conn.close()
-
 
 db_manager = DatabaseManager()
 
