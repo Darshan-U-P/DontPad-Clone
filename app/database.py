@@ -288,7 +288,7 @@ class DatabaseManager:
 
     def connect(self) -> Database:
         if self.db is not None: return self.db
-        raw_path = os.getenv("SQLITE_DB_PATH", "./dontpad.sqlite3")
+        raw_path = os.getenv("SQLITE_DB_PATH", "/tmp/dontpad.sqlite3" if os.getenv("VERCEL") else "./dontpad.sqlite3")
         if raw_path == ":memory:":
             self.path = raw_path
         else:
