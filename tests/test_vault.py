@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 TEST_TMP_DIR = Path(tempfile.mkdtemp(prefix="sv_py_test_"))
-os.environ["MONGODB_DB_NAME"] = "secret_vault_py_pytest"
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://secret_vault:change-this-local-password@localhost:5432/secret_vault_test")
 os.environ["VAULT_STORAGE_PATH"] = str(TEST_TMP_DIR / "storage")
 os.environ["VAULT_SECRET_KEY"] = "pytest-pure-python-aes-gcm-master-key-2026"
 os.environ["MAX_LOGIN_ATTEMPTS"] = "3"
@@ -65,7 +65,7 @@ def test_full_python_vault_lifecycle(client: TestClient):
     assert match is not None
     recovery_key = match.group(1)
 
-    # Verify PIN hashed with scrypt in MongoDB
+    # Verify PIN is hashed with scrypt in PostgreSQL
     db = db_manager.get_db()
     user_doc = db.users.find_one({"username_lower": "dhanu"})
     assert user_doc["pin_hash"].startswith("scrypt$")
