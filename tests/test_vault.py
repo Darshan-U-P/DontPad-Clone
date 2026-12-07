@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 TEST_TMP_DIR = Path(tempfile.mkdtemp(prefix="sv_py_test_"))
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://secret_vault:change-this-local-password@localhost:5432/secret_vault")
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://secret_vault:change-this-local-password@localhost:5432/secret_vault_test")
 os.environ["VAULT_STORAGE_PATH"] = str(TEST_TMP_DIR / "storage")
 os.environ["VAULT_SECRET_KEY"] = "pytest-pure-python-aes-gcm-master-key-2026"
 os.environ["MAX_LOGIN_ATTEMPTS"] = "3"
