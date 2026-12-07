@@ -8,7 +8,6 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 import uuid
 import zipfile
-from bson import ObjectId
 from fastapi import (
     Depends,
     FastAPI,
@@ -24,7 +23,8 @@ from fastapi import (
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pymongo.database import Database
+
+from .database import Database, ObjectId
 
 from .core import (
     CATEGORY_SUGGESTION_BY_GROUP,
@@ -69,7 +69,7 @@ async def lifespan(app: FastAPI):
     try:
         db_manager.connect()
     except Exception as exc:
-        print(f"[SECRET VAULT] Warning: MongoDB connection deferred ({exc})")
+        print(f"[SECRET VAULT] Warning: PostgreSQL connection deferred ({exc})")
     yield
     db_manager.close()
 
@@ -201,7 +201,7 @@ def health_check():
     ok = db_manager.ping()
     return {
         "status": "ok" if ok else "degraded",
-        "mongodb": "connected" if ok else "unreachable",
+        "postgresql": "connected" if ok else "unreachable",
         "storage_backend": settings.storage_backend,
     }
 
