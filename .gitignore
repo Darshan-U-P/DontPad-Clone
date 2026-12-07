@@ -8,5 +8,6 @@ __pycache__/
 venv/
 *.vaultbackup
 # Private account registry generated at runtime
-data/accounts.json
-data/accounts.json.tmp
+# Private account registry generated at runtime
+account/accounts.json
+account/accounts.json.tmp
