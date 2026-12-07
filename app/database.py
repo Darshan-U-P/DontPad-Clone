@@ -168,7 +168,7 @@ class Collection:
     def _all(self) -> list[dict]:
         with self.manager.connection() as conn:
             rows = conn.execute(f'SELECT document FROM "{self.table}"').fetchall()
-        return [_decode(json.loads(row["document"])) for row in rows]
+        return [_decode(json.loads(row[0])) for row in rows]
 
     def find_one(self, query: Optional[dict] = None):
         return next((doc for doc in self._all() if _matches(doc, query)), None)
@@ -281,41 +281,58 @@ class Database:
 
 
 class DatabaseManager:
+    """Local SQLite for development; remote Turso for serverless deployments."""
+
     def __init__(self):
         self.db: Optional[Database] = None
         self._local = threading.local()
         self.path: Optional[str] = None
+        self.backend: Optional[str] = None
 
     def connect(self) -> Database:
-        if self.db is not None: return self.db
-        raw_path = os.getenv("SQLITE_DB_PATH", "/tmp/dontpad.sqlite3" if os.getenv("VERCEL") else "./dontpad.sqlite3")
-        if raw_path == ":memory:":
-            self.path = raw_path
+        if self.db is not None:
+            return self.db
+        turso_url = os.getenv("TURSO_DATABASE_URL", "").strip()
+        turso_token = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+        if bool(turso_url) != bool(turso_token):
+            raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must both be configured.")
+        if turso_url and turso_token:
+            try:
+                import turso_serverless  # type: ignore
+            except ImportError as exc:
+                raise RuntimeError("Turso driver missing; install turso_serverless.") from exc
+            self.backend = "turso"
+            self.path = turso_url
+        elif os.getenv("VERCEL"):
+            raise RuntimeError("Persistent database is not configured. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel Project Settings.")
         else:
-            path = Path(raw_path).expanduser()
-            if not path.is_absolute(): path = Path(__file__).resolve().parent.parent / path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            self.path = str(path)
+            self.backend = "sqlite"
+            raw_path = os.getenv("SQLITE_DB_PATH", "./dontpad.sqlite3")
+            if raw_path == ":memory:":
+                self.path = raw_path
+            else:
+                path = Path(raw_path).expanduser()
+                if not path.is_absolute():
+                    path = Path(__file__).resolve().parent.parent / path
+                path.parent.mkdir(parents=True, exist_ok=True)
+                self.path = str(path)
         with self.connection() as conn:
-            if self.path != ":memory:":
+            if self.backend == "sqlite" and self.path != ":memory:":
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.execute("PRAGMA synchronous=NORMAL")
             for name in Database.COLLECTIONS:
-                conn.execute(f'CREATE TABLE IF NOT EXISTS "vault_{name}" (id TEXT PRIMARY KEY, document TEXT NOT NULL)')
+                table = "vault_" + name
+                conn.execute('CREATE TABLE IF NOT EXISTS "' + table + '" (id TEXT PRIMARY KEY, document TEXT NOT NULL)')
         self.db = Database(self)
         return self.db
 
     def connection(self):
-        if not self.path:
-            # Establish path and schema lazily through connect().
-            raw_path = os.getenv("SQLITE_DB_PATH", "/tmp/dontpad.sqlite3" if os.getenv("VERCEL") else "./dontpad.sqlite3")
-            path = Path(raw_path).expanduser()
-            if raw_path == ":memory:":
-                self.path = raw_path
-            else:
-                if not path.is_absolute(): path = Path(__file__).resolve().parent.parent / path
-                path.parent.mkdir(parents=True, exist_ok=True)
-                self.path = str(path)
+        if self.backend == "turso":
+            import turso_serverless  # type: ignore
+            conn = turso_serverless.connect(os.environ["TURSO_DATABASE_URL"], auth_token=os.environ["TURSO_AUTH_TOKEN"])
+            return _ConnectionContext(conn)
+        if self.backend != "sqlite" or not self.path:
+            raise RuntimeError("Database manager has not been initialized.")
         conn = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
@@ -326,13 +343,17 @@ class DatabaseManager:
         return self.connect() if self.db is None else self.db
 
     def ping(self) -> bool:
-        try: self.get_db().command("ping"); return True
-        except Exception: return False
+        try:
+            self.get_db().command("ping")
+            return True
+        except Exception as exc:
+            print(f"[DONT PAD] Database health check failed: {exc}")
+            return False
 
     def close(self):
         self.db = None
         self.path = None
-
+        self.backend = None
 
 class _ConnectionContext:
     def __init__(self, conn): self.conn = conn
