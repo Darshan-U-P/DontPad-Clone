@@ -78,6 +78,8 @@ DontPad-Clone uses Python's built-in `sqlite3` module. No database server, ORM, 
 
 The application creates six tables: `vault_users`, `vault_sessions`, `vault_files`, `vault_categories`, `vault_notes`, and `vault_audit_logs`. Existing document-shaped records are stored as JSON text to preserve current application behavior.
 
+When an account is created, the app also refreshes a private `data/accounts.json` registry containing each account's username, account ID, and creation date. The registry is ignored by Git and written with owner-only file permissions where supported. It deliberately does **not** contain plaintext PINs/passwords; authentication secrets remain salted `scrypt` hashes in SQLite. Set `ACCOUNT_REGISTRY_PATH` to change its location.
+
 For Docker, the Compose file persists the SQLite database and encrypted files in named volumes.
 
 **Vercel limitation:** Vercel Functions have ephemeral filesystems. A SQLite file written by a function is not durable or reliably shared between instances. SQLite is suitable for local development or a single persistent server with a mounted disk, but not as the production database for this Vercel deployment. Use a persistent external database if Vercel hosting is required.
