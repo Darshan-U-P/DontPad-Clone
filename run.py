@@ -12,8 +12,7 @@ PORT = int(os.getenv("APP_PORT", "8000"))
 
 
 def main() -> None:
-    if not os.getenv("DATABASE_URL"):
-        raise SystemExit("DATABASE_URL is required. Start PostgreSQL and configure .env.")
+    print(f"[DONT PAD] SQLite database: {os.getenv('SQLITE_DB_PATH', './dontpad.sqlite3')}")
     print(f"[DONT PAD] Open in browser: http://{HOST}:{PORT}")
     uvicorn.run("app.main:app", host=HOST, port=PORT, reload=False)
 
