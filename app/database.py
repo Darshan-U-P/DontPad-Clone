@@ -282,6 +282,26 @@ class Database:
         return {"ok": 1}
 
 
+class _ConnectionContext:
+    """Commit or roll back a SQLite transaction, then always close its connection."""
+
+    def __init__(self, connection: sqlite3.Connection):
+        self.connection = connection
+
+    def __enter__(self) -> sqlite3.Connection:
+        return self.connection
+
+    def __exit__(self, exc_type, exc_value, traceback) -> bool:
+        try:
+            if exc_type is None:
+                self.connection.commit()
+            else:
+                self.connection.rollback()
+        finally:
+            self.connection.close()
+        return False
+
+
 class DatabaseManager:
     def __init__(self):
         self.db: Optional[Database] = None
