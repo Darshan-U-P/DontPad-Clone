@@ -7,6 +7,8 @@ services:
       POSTGRES_DB: secret_vault
       POSTGRES_USER: secret_vault
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-password}
+    ports:
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
