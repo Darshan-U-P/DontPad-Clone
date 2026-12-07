@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Settings &amp; Backup — SECRET VAULT{% endblock %}
+{% block content %}
+<div style="max-width:860px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
+  <div>
+    <h1 style="font-size:24px;font-weight:800;">Vault Settings &amp; Backup</h1>
+    <p style="font-size:12.5px;color:var(--text-secondary);">Configure session timeout, theme, recovery key, and full encrypted vault backups</p>
+  </div>
+
+  <form method="post" action="/settings" class="glass-card" style="display:flex;flex-direction:column;gap:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="font-size:16px;font-weight:700;">🛡️ Security &amp; Preferences</h2>
+      <a href="/change-password" style="font-size:12.5px;color:#a78bfa;font-weight:600;">Change Secret Code →</a>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">Vault Display Name</label>
+        <input type="text" name="vault_name" value="{{ user.vault_name }}" class="vault-input" required />
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">Inactivity Auto-Lock Timeout</label>
+        <select name="session_timeout_minutes" class="vault-input">
+          {% for mins in [5, 15, 30, 60, 120] %}
+          <option value="{{ mins }}" {% if user.session_timeout_minutes == mins %}selected{% endif %}>{{ mins }} minutes</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary">Save Preferences</button>
+    </div>
+  </form>
+
+  <div class="glass-card" style="display:flex;flex-direction:column;gap:12px;">
+    <h2 style="font-size:16px;font-weight:700;">🔑 Regenerate Recovery Key</h2>
+    <p style="font-size:12.5px;color:var(--text-secondary);">Enter your current secret code to issue a fresh 24-character recovery key.</p>
+    <form method="post" action="/settings/regenerate-recovery" style="display:flex;flex-wrap:wrap;gap:10px;">
+      <input type="password" name="pin" placeholder="Current secret code" class="vault-input mono" style="max-width:260px;" required />
+      <button type="submit" class="btn btn-ghost">Generate New Key</button>
+    </form>
+    {% if new_recovery_key %}
+    <div class="alert alert-info">
+      <strong>New Recovery Key:</strong> <code class="mono" style="margin-left:8px;">{{ new_recovery_key }}</code>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="glass-card" style="display:flex;flex-direction:column;gap:14px;">
+    <h2 style="font-size:16px;font-weight:700;">📦 Backup, Export &amp; Restore</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+      <a href="/vault/export-metadata" class="btn btn-ghost">📄 Export Metadata (JSON)</a>
+      <a href="/vault/backup" class="btn btn-primary">⬇️ Download Full Backup (.zip)</a>
+    </div>
+    <form method="post" action="/vault/restore" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--border-subtle);padding-top:12px;">
+      <input type="file" name="backup_file" accept=".zip" required style="font-size:12.5px;" />
+      <button type="submit" class="btn btn-ghost">⬆️ Restore from Backup (.zip)</button>
+    </form>
+  </div>
+
+  <div class="glass-card">
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:10px;">📜 Recent Security Activity</h2>
+    {% for log in recent_activity %}
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:12.5px;">
+      <span class="mono" style="font-weight:600;">{{ log.action }}</span>
+      <span style="color:var(--text-muted);">{{ log.created_at }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

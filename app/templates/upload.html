@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Upload Files — SECRET VAULT{% endblock %}
+{% block content %}
+<div style="max-width:820px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
+  <div>
+    <h1 style="font-size:24px;font-weight:800;">Upload to Secret Vault</h1>
+    <p style="font-size:12.5px;color:var(--text-secondary);">
+      Encrypted with AES-256-GCM at rest (max {{ max_mb }} MB per file) and logged into your date-based digital diary
+    </p>
+  </div>
+
+  <form method="post" action="/upload" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:16px;">
+    <div class="glass-card dropzone">
+      <div style="font-size:28px;">☁️🔐</div>
+      <h2 style="font-size:16px;font-weight:700;margin-top:6px;">Drop or select one or more files</h2>
+      <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
+        Supports PDF, Word, Excel, PowerPoint, Images (JPG, PNG, WEBP), Videos (MP4, MOV), Audio (MP3, WAV), ZIP, TXT &amp; more
+      </p>
+      <input type="file" name="files" multiple required class="file-input-native" />
+    </div>
+
+    <div class="glass-card grid-2">
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">📅 Diary Entry Date</label>
+        <input type="date" name="entry_date" value="{{ default_date }}" class="vault-input" required />
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">🗂️ Category / Folder</label>
+        <select name="category_id" class="vault-input">
+          <option value="">Auto-detect folder by file type</option>
+          {% for c in categories %}
+          <option value="{{ c.id }}" {% if selected_cat_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="grid-column:1/-1;">
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">Short Description</label>
+        <input type="text" name="description" placeholder="e.g. College documents, passport scan, trip photo..." class="vault-input" />
+      </div>
+      <div style="grid-column:1/-1;">
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">Personal Diary Notes</label>
+        <textarea name="notes" rows="3" placeholder="Write personal notes or memories for this entry..." class="vault-input"></textarea>
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">Tags (comma separated)</label>
+        <input type="text" name="tags" placeholder="college, important, 2026" class="vault-input" />
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:16px;padding-bottom:8px;">
+        <label style="font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" name="is_favorite" value="1" /> ⭐ Favorite
+        </label>
+        <label style="font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" name="is_pinned" value="1" /> 📌 Pin to Dashboard
+        </label>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary" style="padding:12px 24px;">🔐 Encrypt &amp; Save Files</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

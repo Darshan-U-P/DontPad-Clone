@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SECRET VAULT{% endblock %}
+{% block content %}
+<section class="glass-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+  <div>
+    <span class="badge">🛡️ VAULT UNLOCKED &amp; ACTIVE</span>
+    <h1 style="font-size:26px;font-weight:800;margin-top:8px;">Welcome to {{ user.vault_name }}</h1>
+    <p style="font-size:13px;color:var(--text-secondary);margin-top:4px;">
+      Signed in as <strong>@{{ user.username }}</strong> • Encrypted locker &amp; date-based digital diary
+    </p>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+    <div class="glass-panel" style="padding:10px 14px;">
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Current Date &amp; Time</div>
+      <div class="mono" style="font-size:13px;font-weight:700;">{{ now_date }} • {{ now_time }}</div>
+    </div>
+    <a href="/upload" class="btn btn-primary">+ Add Files to Vault</a>
+  </div>
+</section>
+
+<section class="grid-4">
+  <a href="/files?file_group=document" class="glass-card stat-card">
+    <div style="font-size:22px;">📄</div>
+    <div class="stat-label">Total Documents</div>
+    <div class="stat-value">{{ stats.total_documents }}</div>
+  </a>
+  <a href="/files?file_group=image" class="glass-card stat-card">
+    <div style="font-size:22px;">🖼️</div>
+    <div class="stat-label">Total Images</div>
+    <div class="stat-value">{{ stats.total_images }}</div>
+  </a>
+  <a href="/files?file_group=video" class="glass-card stat-card">
+    <div style="font-size:22px;">🎬</div>
+    <div class="stat-label">Total Videos</div>
+    <div class="stat-value">{{ stats.total_videos }}</div>
+  </a>
+  <a href="/files" class="glass-card stat-card">
+    <div style="font-size:22px;">🔐</div>
+    <div class="stat-label">Total Vault Files</div>
+    <div class="stat-value">{{ stats.total_files }}</div>
+  </a>
+</section>
+
+<section class="grid-2">
+  <div class="glass-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="font-size:15px;font-weight:700;">💾 Storage Usage</h2>
+      <span class="mono" style="font-size:12px;color:var(--text-secondary);">{{ stats.storage_pct }}%</span>
+    </div>
+    <div style="margin:12px 0;">
+      <span style="font-size:24px;font-weight:800;">{{ format_bytes(stats.storage_used) }}</span>
+      <span style="font-size:12px;color:var(--text-secondary);"> of {{ format_bytes(stats.storage_quota) }}</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" style="width:{{ stats.storage_pct }}%;"></div>
+    </div>
+    <div class="grid-2" style="margin-top:16px;">
+      <div class="glass-panel">
+        <div class="stat-label">Audio &amp; Others</div>
+        <div style="font-weight:700;margin-top:4px;">{{ stats.total_audio + stats.total_others }} files</div>
+      </div>
+      <div class="glass-panel">
+        <div class="stat-label">Private Notes</div>
+        <div style="font-weight:700;margin-top:4px;">{{ stats.total_notes }} notes</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div>
+        <h2 style="font-size:15px;font-weight:700;">📅 Today&apos;s Diary — {{ format_display_date(today_str) }}</h2>
+        <div style="font-size:12px;color:var(--text-secondary);">Entries recorded for today</div>
+      </div>
+      <a href="/calendar" style="font-size:12px;font-weight:700;color:#a78bfa;">Open Calendar →</a>
+    </div>
+    {% if today_files %}
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        {% for f in today_files[:4] %}
+        <a href="/files/{{ f.id }}" class="file-row">
+          <div style="min-width:0;">
+            <div style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ f.name }}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">{{ f.category_name }} • {{ format_bytes(f.size) }}</div>
+          </div>
+          <span class="badge">{{ f.extension|upper }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="glass-panel" style="text-align:center;padding:24px;">
+        <p style="font-size:13px;color:var(--text-secondary);">No files logged for today yet.</p>
+        <a href="/upload?date={{ today_str }}" class="btn btn-primary btn-sm" style="margin-top:10px;">+ Upload for Today</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if pinned_files %}
+<section>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <h2 style="font-size:16px;font-weight:700;">📌 Pinned &amp; Favorites</h2>
+    <a href="/files?favorites=1" style="font-size:12px;color:#a78bfa;font-weight:600;">View favorites →</a>
+  </div>
+  <div class="grid-4">
+    {% for f in pinned_files %}
+    <a href="/files/{{ f.id }}" class="glass-card file-card">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="badge">{{ f.extension|upper }}</span>
+          <span>{% if f.is_pinned %}📌{% endif %} {% if f.is_favorite %}⭐{% endif %}</span>
+        </div>
+        <h3 style="margin-top:10px;font-size:14px;font-weight:700;word-break:break-word;">{{ f.name }}</h3>
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">{{ f.description or "No description" }}</p>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-muted);display:flex;justify-content:space-between;border-top:1px solid var(--border-subtle);padding-top:8px;">
+        <span>{{ f.entry_date }}</span>
+        <span>{{ format_bytes(f.size) }}</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <h2 style="font-size:16px;font-weight:700;">🕒 Recently Added Files</h2>
+    <a href="/files" style="font-size:12px;color:#a78bfa;font-weight:600;">Browse all →</a>
+  </div>
+  {% if recent_files %}
+  <div class="grid-4">
+    {% for f in recent_files %}
+    <a href="/files/{{ f.id }}" class="glass-card file-card">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="badge">{{ f.extension|upper }}</span>
+          <span style="font-size:11.5px;color:#a78bfa;">{{ f.category_name }}</span>
+        </div>
+        <h3 style="margin-top:10px;font-size:14px;font-weight:700;word-break:break-word;">{{ f.name }}</h3>
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">{{ f.description or "No description" }}</p>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-muted);display:flex;justify-content:space-between;border-top:1px solid var(--border-subtle);padding-top:8px;">
+        <span>{{ f.entry_date }}</span>
+        <span>{{ format_bytes(f.size) }}</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="glass-card" style="text-align:center;padding:36px;">
+    <h3 style="font-size:16px;font-weight:700;">Your Secret Vault is Ready</h3>
+    <p style="font-size:13px;color:var(--text-secondary);margin-top:6px;">
+      Upload important documents, photos, certificates, or videos. Every file is encrypted with AES-256-GCM at rest.
+    </p>
+    <a href="/upload" class="btn btn-primary" style="margin-top:14px;">Upload Your First File</a>
+  </div>
+  {% endif %}
+</section>
+
+{% if recently_opened %}
+<section>
+  <h2 style="font-size:16px;font-weight:700;margin-bottom:10px;">👁️ Recently Opened</h2>
+  <div class="grid-2">
+    {% for f in recently_opened %}
+    <a href="/files/{{ f.id }}" class="file-row">
+      <div style="min-width:0;">
+        <div style="font-size:13.5px;font-weight:600;">{{ f.name }}</div>
+        <div style="font-size:11.5px;color:var(--text-secondary);">{{ f.category_name }} • {{ f.entry_date }}</div>
+      </div>
+      <span class="mono" style="font-size:12px;color:var(--text-muted);">{{ format_bytes(f.size) }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}All Files — SECRET VAULT{% endblock %}
+{% block content %}
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+  <div>
+    <h1 style="font-size:24px;font-weight:800;">All Vault Files</h1>
+    <p style="font-size:12.5px;color:var(--text-secondary);">Search by name, date, category, notes, or format</p>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <a href="/files?q={{ filters.q|urlencode }}&category_id={{ filters.category_id }}&file_group={{ filters.file_group }}&date_preset={{ filters.date_preset }}&view=grid" class="btn btn-sm {% if filters.view != 'list' %}btn-primary{% else %}btn-ghost{% endif %}">Grid</a>
+    <a href="/files?q={{ filters.q|urlencode }}&category_id={{ filters.category_id }}&file_group={{ filters.file_group }}&date_preset={{ filters.date_preset }}&view=list" class="btn btn-sm {% if filters.view == 'list' %}btn-primary{% else %}btn-ghost{% endif %}">List</a>
+    <a href="/upload" class="btn btn-primary btn-sm">+ Upload</a>
+  </div>
+</div>
+
+<form method="get" action="/files" class="glass-card" style="display:flex;flex-direction:column;gap:12px;">
+  <input type="hidden" name="view" value="{{ filters.view }}" />
+  <div class="grid-4">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search name, description, notes..." class="vault-input" />
+    <select name="category_id" class="vault-input">
+      <option value="">All Categories</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" {% if filters.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="file_group" class="vault-input">
+      <option value="">All Types</option>
+      <option value="document" {% if filters.file_group == 'document' %}selected{% endif %}>Documents</option>
+      <option value="image" {% if filters.file_group == 'image' %}selected{% endif %}>Images</option>
+      <option value="video" {% if filters.file_group == 'video' %}selected{% endif %}>Videos</option>
+      <option value="audio" {% if filters.file_group == 'audio' %}selected{% endif %}>Audio</option>
+      <option value="archive" {% if filters.file_group == 'archive' %}selected{% endif %}>Archives</option>
+      <option value="other" {% if filters.file_group == 'other' %}selected{% endif %}>Others</option>
+    </select>
+    <input type="text" name="extension" value="{{ filters.extension }}" placeholder="Format (e.g. pdf, jpg)" class="vault-input" />
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <select name="date_preset" class="vault-input" style="width:auto;">
+        <option value="">All Dates</option>
+        <option value="today" {% if filters.date_preset == 'today' %}selected{% endif %}>Today</option>
+        <option value="yesterday" {% if filters.date_preset == 'yesterday' %}selected{% endif %}>Yesterday</option>
+        <option value="last7" {% if filters.date_preset == 'last7' %}selected{% endif %}>Last 7 Days</option>
+        <option value="last30" {% if filters.date_preset == 'last30' %}selected{% endif %}>Last 30 Days</option>
+      </select>
+      <input type="date" name="date_from" value="{{ filters.date_from }}" class="vault-input" style="width:auto;" title="From date" />
+      <input type="date" name="date_to" value="{{ filters.date_to }}" class="vault-input" style="width:auto;" title="To date" />
+      <label style="font-size:12.5px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+        <input type="checkbox" name="favorites" value="1" {% if filters.favorites == '1' %}checked{% endif %} /> ⭐ Favorites
+      </label>
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select name="sort_by" class="vault-input" style="width:auto;">
+        <option value="entry_date" {% if filters.sort_by == 'entry_date' %}selected{% endif %}>Sort: Diary Date</option>
+        <option value="upload_date" {% if filters.sort_by == 'upload_date' %}selected{% endif %}>Sort: Upload Time</option>
+        <option value="name" {% if filters.sort_by == 'name' %}selected{% endif %}>Sort: Name</option>
+        <option value="size" {% if filters.sort_by == 'size' %}selected{% endif %}>Sort: Size</option>
+        <option value="type" {% if filters.sort_by == 'type' %}selected{% endif %}>Sort: Format</option>
+      </select>
+      <select name="sort_dir" class="vault-input" style="width:auto;">
+        <option value="desc" {% if filters.sort_dir == 'desc' %}selected{% endif %}>Newest / Z-A</option>
+        <option value="asc" {% if filters.sort_dir == 'asc' %}selected{% endif %}>Oldest / A-Z</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+      <a href="/files" class="btn btn-ghost btn-sm">Reset</a>
+    </div>
+  </div>
+</form>
+
+{% if not files %}
+<div class="glass-card" style="text-align:center;padding:42px;">
+  <h3 style="font-size:16px;font-weight:700;">No matching files found</h3>
+  <p style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Adjust your filters or upload new files to your vault.</p>
+</div>
+{% elif filters.view == 'list' %}
+<div style="display:flex;flex-direction:column;gap:8px;">
+  {% for f in files %}
+  <div class="file-row">
+    <a href="/files/{{ f.id }}" style="flex:1;min-width:0;">
+      <div style="font-size:14px;font-weight:700;">{{ f.name }} {% if f.is_pinned %}📌{% endif %} {% if f.is_favorite %}⭐{% endif %}</div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+        <span class="badge">{{ f.extension|upper }}</span> {{ f.category_name }} • {{ f.entry_date }} • {{ format_bytes(f.size) }}
+      </div>
+    </a>
+    <div style="display:flex;gap:6px;">
+      <a href="/files/{{ f.id }}/content?download=1" class="btn btn-ghost btn-sm">⬇️ Download</a>
+      <form method="post" action="/files/{{ f.id }}/trash" style="margin:0;">
+        <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="grid-4">
+  {% for f in files %}
+  <div class="glass-card file-card">
+    <a href="/files/{{ f.id }}">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="badge">{{ f.extension|upper }}</span>
+        <span>{% if f.is_pinned %}📌{% endif %} {% if f.is_favorite %}⭐{% endif %}</span>
+      </div>
+      <h3 style="margin-top:10px;font-size:14px;font-weight:700;word-break:break-word;">{{ f.name }}</h3>
+      <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;min-height:32px;">{{ f.description or "No description added" }}</p>
+    </a>
+    <div style="border-top:1px solid var(--border-subtle);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+      <div style="font-size:11.5px;color:#a78bfa;display:flex;justify-content:space-between;">
+        <span>{{ f.category_name }}</span>
+        <span class="mono">{{ format_bytes(f.size) }}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;">
+        <span>📅 {{ f.entry_date }}</span>
+        <a href="/files/{{ f.id }}/content?download=1" style="color:#60a5fa;font-weight:600;">Download</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

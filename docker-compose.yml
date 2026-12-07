@@ -1,0 +1,40 @@
+services:
+  mongo:
+    image: mongo:8
+    container_name: secret-vault-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  secret_vault:
+    build: .
+    container_name: secret-vault-app
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB_NAME: secret_vault
+      STORAGE_BACKEND: local
+      VAULT_STORAGE_PATH: /app/vault_storage
+      VAULT_SECRET_KEY: ${VAULT_SECRET_KEY:-replace-with-a-strong-64-char-random-secret-key-before-prod}
+      SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-30}
+      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-200}
+      MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+      LOCKOUT_SECONDS: ${LOCKOUT_SECONDS:-120}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    volumes:
+      - vault_storage:/app/vault_storage
+
+volumes:
+  mongo_data:
+  vault_storage:

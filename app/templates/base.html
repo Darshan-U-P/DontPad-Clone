@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" class="{{ user.theme }}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}SECRET VAULT{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle-check" />
+    <div class="app-shell">
+      <label for="nav-toggle" class="mobile-backdrop" aria-label="Close menu"></label>
+
+      <aside class="sidebar">
+        <div>
+          <div class="brand">
+            <div class="brand-badge">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div>
+              <div class="brand-title">SECRET VAULT</div>
+              <div class="brand-sub">{{ user.vault_name }} • @{{ user.username }}</div>
+            </div>
+          </div>
+
+          <nav class="nav-list">
+            <a href="/dashboard" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+              <span>🏠</span> Dashboard
+            </a>
+            <a href="/files" class="nav-link {% if active_page == 'files' %}active{% endif %}">
+              <span>📁</span> All Files
+            </a>
+            <a href="/upload" class="nav-link {% if active_page == 'upload' %}active{% endif %}">
+              <span>⬆️</span> Upload Files
+            </a>
+            <a href="/calendar" class="nav-link {% if active_page == 'calendar' %}active{% endif %}">
+              <span>📅</span> Diary Calendar
+            </a>
+            <a href="/categories" class="nav-link {% if active_page == 'categories' %}active{% endif %}">
+              <span>🗂️</span> Categories &amp; Notes
+            </a>
+            <a href="/settings" class="nav-link {% if active_page == 'settings' %}active{% endif %}">
+              <span>⚙️</span> Settings &amp; Backup
+            </a>
+            <a href="/change-password" class="nav-link {% if active_page == 'change_password' %}active{% endif %}">
+              <span>🔑</span> Change Secret Code
+            </a>
+          </nav>
+        </div>
+
+        <div class="sidebar-foot">
+          <div class="enc-pill">
+            <div><span class="dot-live"></span><strong>AES-256 Encrypted</strong></div>
+            <div style="opacity:0.8;margin-top:2px;">Private local vault • No public URLs</div>
+          </div>
+          <form method="post" action="/auth/logout">
+            <button type="submit" class="btn btn-danger" style="width:100%;">🔒 Lock Vault Now</button>
+          </form>
+        </div>
+      </aside>
+
+      <div class="main-col">
+        <header class="topbar">
+          <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+            <label for="nav-toggle" class="btn btn-ghost btn-sm hamburger-btn" aria-label="Open menu">☰</label>
+            <form method="get" action="/files" style="flex:1;max-width:420px;">
+              <input type="text" name="q" value="{{ request.query_params.get('q', '') }}" placeholder="Search files, dates, notes, formats..." class="vault-input" />
+            </form>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="text-align:right;font-size:11.5px;color:var(--text-secondary);">
+              <div style="font-weight:700;color:var(--text-primary);">{{ now_date }}</div>
+              <div class="mono">{{ now_time }}</div>
+            </div>
+            <a href="/upload" class="btn btn-primary btn-sm">+ Upload</a>
+            <form method="post" action="/settings/theme" style="margin:0;">
+              <input type="hidden" name="next_url" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" />
+              <button type="submit" class="btn btn-ghost btn-sm" title="Toggle Dark / Light Mode">
+                {% if user.theme == 'dark' %}☀️{% else %}🌙{% endif %}
+              </button>
+            </form>
+          </div>
+        </header>
+
+        <main class="content-wrap">
+          {% if msg %}
+          <div class="alert alert-success">✅ {{ msg }}</div>
+          {% endif %}
+          {% if err %}
+          <div class="alert alert-error">⚠️ {{ err }}</div>
+          {% endif %}
+          {% block content %}{% endblock %}
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

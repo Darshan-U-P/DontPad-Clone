@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ file.name }} — SECRET VAULT{% endblock %}
+{% block content %}
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+  <a href="/files" class="btn btn-ghost btn-sm">← Back to Files</a>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <form method="post" action="/files/{{ file.id }}/toggle" style="margin:0;">
+      <input type="hidden" name="field" value="is_favorite" />
+      <button type="submit" class="btn btn-ghost btn-sm">{% if file.is_favorite %}⭐ Favorited{% else %}☆ Favorite{% endif %}</button>
+    </form>
+    <form method="post" action="/files/{{ file.id }}/toggle" style="margin:0;">
+      <input type="hidden" name="field" value="is_pinned" />
+      <button type="submit" class="btn btn-ghost btn-sm">{% if file.is_pinned %}📌 Pinned{% else %}📌 Pin{% endif %}</button>
+    </form>
+    <a href="/files/{{ file.id }}?edit={% if editing %}0{% else %}1{% endif %}" class="btn btn-ghost btn-sm">
+      {% if editing %}✕ Cancel Edit{% else %}✏️ Edit{% endif %}
+    </a>
+    <a href="/files/{{ file.id }}/content?download=1" class="btn btn-primary btn-sm">⬇️ Download</a>
+    <form method="post" action="/files/{{ file.id }}/trash" style="margin:0;">
+      <button type="submit" class="btn btn-danger btn-sm">🗑️ Trash</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid-2" style="align-items:start;">
+  <!-- Preview Pane -->
+  <div class="glass-card" style="padding:14px;">
+    {% if file.file_group == 'image' %}
+      <img src="/files/{{ file.id }}/content" alt="{{ file.name }}" style="max-width:100%;max-height:540px;display:block;margin:0 auto;border-radius:12px;" />
+    {% elif file.extension == 'pdf' %}
+      <iframe src="/files/{{ file.id }}/content" title="{{ file.name }}" style="width:100%;height:560px;border:none;border-radius:12px;background:#fff;"></iframe>
+    {% elif file.file_group == 'video' %}
+      <video src="/files/{{ file.id }}/content" controls style="width:100%;max-height:520px;border-radius:12px;background:#000;"></video>
+    {% elif file.file_group == 'audio' %}
+      <div style="padding:40px 20px;text-align:center;">
+        <div style="font-size:34px;margin-bottom:12px;">🎵</div>
+        <div style="font-weight:700;margin-bottom:14px;">{{ file.name }}</div>
+        <audio src="/files/{{ file.id }}/content" controls style="width:100%;max-width:420px;"></audio>
+      </div>
+    {% elif text_preview is not none %}
+      <pre class="mono" style="max-height:520px;overflow:auto;padding:14px;background:rgba(0,0,0,0.45);border-radius:12px;font-size:12px;white-space:pre-wrap;">{{ text_preview or '(Empty file)' }}</pre>
+    {% elif inspection and inspection.kind == 'docx' %}
+      <div style="max-height:500px;overflow:auto;padding:12px;font-size:13.5px;display:flex;flex-direction:column;gap:8px;">
+        <strong style="font-size:12px;color:#a78bfa;">Word Document Preview</strong>
+        {% for p in inspection.paragraphs %}
+          <p>{{ p }}</p>
+        {% endfor %}
+      </div>
+    {% elif inspection and inspection.kind == 'zip' %}
+      <div style="max-height:480px;overflow:auto;padding:10px;">
+        <strong style="font-size:12px;color:#a78bfa;">Archive Contents ({{ inspection.total_entries }} entries)</strong>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:12px;">
+          {% for e in inspection.entries %}
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border-subtle);padding:4px 0;">
+            <span class="mono">{{ e.name }}</span>
+            <span style="color:var(--text-muted);">{{ 'Folder' if e.is_dir else e.size }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% else %}
+      <div style="text-align:center;padding:48px 20px;">
+        <div style="font-size:36px;">📄</div>
+        <h3 style="margin-top:10px;font-size:15px;font-weight:700;">Preview not rendered inline for .{{ file.extension }}</h3>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">Encrypted inside vault ({{ format_bytes(file.size) }}). Download to open locally.</p>
+        <a href="/files/{{ file.id }}/content?download=1" class="btn btn-primary" style="margin-top:14px;">⬇️ Download {{ file.name }}</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Metadata / Edit Pane -->
+  <div class="glass-card" style="display:flex;flex-direction:column;gap:14px;">
+    {% if editing %}
+      <form method="post" action="/files/{{ file.id }}/edit" style="display:flex;flex-direction:column;gap:12px;">
+        <h2 style="font-size:16px;font-weight:800;">Edit File Details</h2>
+        <div>
+          <label style="display:block;font-size:12px;margin-bottom:4px;">File Name</label>
+          <input type="text" name="name" value="{{ file.name }}" class="vault-input" required />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;margin-bottom:4px;">Selected Diary Date</label>
+          <input type="date" name="entry_date" value="{{ file.entry_date }}" class="vault-input" required />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;margin-bottom:4px;">Category / Folder</label>
+          <select name="category_id" class="vault-input">
+            {% for c in categories %}
+            <option value="{{ c.id }}" {% if c.id == file.category_id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;margin-bottom:4px;">Description</label>
+          <input type="text" name="description" value="{{ file.description }}" class="vault-input" />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;margin-bottom:4px;">Personal Notes</label>
+          <textarea name="notes" rows="4" class="vault-input">{{ file.notes }}</textarea>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;margin-bottom:4px;">Tags</label>
+          <input type="text" name="tags" value="{{ file.tags|join(', ') }}" class="vault-input" />
+        </div>
+        <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+      </form>
+    {% else %}
+      <div>
+        <span class="badge">🔐 ENCRYPTED VAULT OBJECT</span>
+        <h1 style="font-size:20px;font-weight:800;margin-top:8px;word-break:break-word;">{{ file.name }}</h1>
+        {% if file.description %}
+        <p style="font-size:13px;color:var(--text-secondary);margin-top:6px;">{{ file.description }}</p>
+        {% endif %}
+      </div>
+
+      <div style="border-top:1px solid var(--border-subtle);padding-top:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-secondary);">Selected Diary Date</span><strong>{{ format_display_date(file.entry_date) }}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-secondary);">Original Upload</span><span class="mono">{{ file.upload_date }} {{ file.upload_time }}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-secondary);">Category</span><strong style="color:#a78bfa;">{{ file.category_name }}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-secondary);">File Size</span><span class="mono">{{ format_bytes(file.size) }}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-secondary);">Format</span><span class="mono">.{{ file.extension|upper }} ({{ file.mime_type }})</span></div>
+      </div>
+
+      {% if file.notes %}
+      <div style="border-top:1px solid var(--border-subtle);padding-top:12px;">
+        <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px;">Personal Diary Notes</div>
+        <div class="glass-panel" style="font-size:13px;white-space:pre-wrap;">{{ file.notes }}</div>
+      </div>
+      {% endif %}
+
+      {% if file.tags %}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        {% for t in file.tags %}
+        <span class="badge">#{{ t }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div style="border-top:1px solid var(--border-subtle);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+        <div class="mono" style="font-size:10.5px;color:var(--text-muted);word-break:break-all;">SHA-256: {{ file.sha256 }}</div>
+        <form method="post" action="/files/{{ file.id }}/delete" style="margin:0;">
+          <button type="submit" class="btn btn-danger btn-sm">Permanently Delete File</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

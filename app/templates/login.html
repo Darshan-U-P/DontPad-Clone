@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SECRET VAULT — Unlock or Create Account</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <main class="auth-page">
+      <div class="auth-card">
+        <!-- Animated Lock Header -->
+        <div style="text-align:center;">
+          <div class="lock-stage {% if error %}is-error{% endif %}">
+            <div class="lock-glow"></div>
+            <div class="lock-orbit"></div>
+            <div class="lock-box">
+              <svg width="34" height="34" viewBox="0 0 48 48" fill="none">
+                <path d="M15 21V15C15 10.03 19.03 6 24 6C28.97 6 33 10.03 33 15V21" stroke="{% if error %}#FB7185{% else %}#A78BFA{% endif %}" stroke-width="3.5" stroke-linecap="round"/>
+                <rect x="10" y="20" width="28" height="21" rx="6" fill="url(#lg)" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"/>
+                <circle cx="24" cy="29" r="2.6" fill="#0F172A"/>
+                <path d="M24 31V35" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round"/>
+                <defs>
+                  <linearGradient id="lg" x1="10" y1="20" x2="38" y2="41" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="{% if error %}#F43F5E{% else %}#8B5CF6{% endif %}"/>
+                    <stop offset="1" stop-color="{% if error %}#BE123C{% else %}#2563EB{% endif %}"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+          </div>
+
+          <span class="badge">🛡️ PRIVATE DIGITAL LOCKER</span>
+          <h1 style="margin-top:10px;font-size:28px;font-weight:800;letter-spacing:-0.02em;">SECRET VAULT</h1>
+          <p style="font-size:12.5px;color:#94a3b8;margin-top:4px;">
+            {% if mode == 'recovery-saved' %}
+              Save your one-time emergency recovery key before entering
+            {% elif mode == 'recover' %}
+              Reset your secret code using your 24-character recovery key
+            {% else %}
+              Enter your secret code to login, or create a new private account
+            {% endif %}
+          </p>
+        </div>
+
+        {% if mode in ('login', 'setup') %}
+        <div class="auth-tabs">
+          <a href="/?mode=login" class="auth-tab {% if mode == 'login' %}active{% endif %}">🔓 Login with Code</a>
+          <a href="/?mode=setup" class="auth-tab {% if mode == 'setup' %}active{% endif %}">✨ Create New Account</a>
+        </div>
+        {% endif %}
+
+        {% if msg %}
+        <div class="alert alert-success" style="margin-bottom:14px;">✅ {{ msg }}</div>
+        {% endif %}
+        {% if error %}
+        <div class="alert alert-error" style="margin-bottom:14px;">⚠️ {{ error }}</div>
+        {% endif %}
+
+        {% if mode == 'recovery-saved' %}
+        <div style="display:flex;flex-direction:column;gap:14px;margin-top:18px;">
+          <div class="alert alert-info">
+            <strong>Important:</strong> Save this recovery key offline. It is shown only once and lets you recover your vault if you forget your secret code.
+          </div>
+          <div style="background:rgba(0,0,0,0.45);border:1px solid rgba(139,92,246,0.35);border-radius:14px;padding:16px;text-align:center;">
+            <code class="mono" style="font-size:15px;font-weight:700;color:#ddd6fe;letter-spacing:0.06em;">{{ recovery_key }}</code>
+          </div>
+          <a
+            href="data:text/plain;charset=utf-8,SECRET%20VAULT%20RECOVERY%20KEY%0AAccount%3A%20{{ username | urlencode }}%0AKey%3A%20{{ recovery_key | urlencode }}"
+            download="secret-vault-recovery-key.txt"
+            class="btn btn-ghost"
+            style="width:100%;"
+          >
+            ⬇️ Download Recovery Key (.txt)
+          </a>
+          <a href="/dashboard" class="btn btn-primary" style="width:100%;padding:12px;">
+            🔓 I Saved My Key — Enter Vault
+          </a>
+        </div>
+
+        {% elif mode == 'setup' %}
+        <form method="post" action="/auth/setup" style="display:flex;flex-direction:column;gap:13px;">
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">Username</label>
+            <input type="text" name="username" value="{{ username }}" placeholder="Choose a username (e.g. dhanu)" class="vault-input" required autofocus />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">Vault Name</label>
+            <input type="text" name="vault_name" value="My Secret Vault" placeholder="My Secret Vault" class="vault-input" required />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">Create Secret PIN / Password</label>
+            <input type="password" name="pin" minlength="4" placeholder="Minimum 4 characters" class="vault-input mono" required />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">Confirm Secret Code</label>
+            <input type="password" name="confirm_pin" minlength="4" placeholder="Re-enter secret code" class="vault-input mono" required />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;margin-top:4px;">
+            ✨ Create Account &amp; Unlock Vault
+          </button>
+        </form>
+
+        {% elif mode == 'recover' %}
+        <form method="post" action="/auth/recover" style="display:flex;flex-direction:column;gap:13px;margin-top:18px;">
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">
+              Username {% if account_count <= 1 %}(optional for single account){% endif %}
+            </label>
+            <input type="text" name="username" value="{{ username }}" placeholder="Enter your username" class="vault-input" {% if account_count > 1 %}required{% endif %} />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">24-Character Recovery Key</label>
+            <input type="text" name="recovery_key" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" class="vault-input mono" required autofocus />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">New Secret PIN / Password</label>
+            <input type="password" name="new_pin" minlength="4" placeholder="Minimum 4 characters" class="vault-input mono" required />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">Confirm New Secret Code</label>
+            <input type="password" name="confirm_pin" minlength="4" placeholder="Re-enter new secret code" class="vault-input mono" required />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;">
+            🔑 Reset Code &amp; Unlock
+          </button>
+          <a href="/?mode=login" style="text-align:center;font-size:12px;color:#94a3b8;margin-top:4px;">← Back to Login</a>
+        </form>
+
+        {% else %}
+        <form method="post" action="/auth/login" style="display:flex;flex-direction:column;gap:13px;">
+          {% if account_count == 0 %}
+          <div class="alert alert-info" style="font-size:12px;">
+            No account created yet. Switch to <a href="/?mode=setup" style="text-decoration:underline;font-weight:700;">Create New Account</a> above to set your secret code.
+          </div>
+          {% endif %}
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">
+              Username {% if account_count <= 1 %}(optional for single account){% endif %}
+            </label>
+            <input type="text" name="username" value="{{ username }}" placeholder="Enter your username" class="vault-input" {% if account_count > 1 %}required{% endif %} />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">Secret PIN / Password</label>
+            <input type="password" name="pin" placeholder="Enter your secret code" class="vault-input mono" required autofocus />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;margin-top:4px;">
+            🔓 Unlock Vault
+          </button>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:4px;">
+            <a href="/?mode=recover" style="color:#a78bfa;">Forgot secret code?</a>
+            <a href="/?mode=setup" style="color:#22d3ee;">Create new account →</a>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </main>
+  </body>
+</html>

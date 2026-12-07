@@ -1,0 +1,10 @@
+.git/
+.gitignore
+.env
+mongo_data/
+vault_storage/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+*.vaultbackup
