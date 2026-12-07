@@ -17,17 +17,13 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from dotenv import load_dotenv
 from fastapi import Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel
-from pymongo import ASCENDING, DESCENDING, MongoClient
-from pymongo.database import Database
-from pymongo.errors import PyMongoError
+from .database import Database, DatabaseManager, ObjectId, db_manager, get_db
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
 class Settings(BaseModel):
-    mongodb_uri: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
-    mongodb_db_name: str = os.getenv("MONGODB_DB_NAME", "secret_vault")
     storage_backend: str = os.getenv("STORAGE_BACKEND", "local")
     vault_storage_path: Path = Path(
         os.getenv("VAULT_STORAGE_PATH", str(BASE_DIR / "vault_storage"))
@@ -53,66 +49,6 @@ settings = Settings()
 if not settings.vault_storage_path.is_absolute():
     settings.vault_storage_path = (BASE_DIR / settings.vault_storage_path).resolve()
 settings.vault_storage_path.mkdir(parents=True, exist_ok=True)
-
-
-# ---------------------------------------------------------------------------
-# MongoDB Manager
-# ---------------------------------------------------------------------------
-class DatabaseManager:
-    client: Optional[MongoClient] = None
-    db: Optional[Database] = None
-
-    def connect(self) -> Database:
-        if self.client is None or self.db is None:
-            self.client = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=5000)
-            self.db = self.client[settings.mongodb_db_name]
-            self.ensure_indexes()
-        return self.db
-
-    def get_db(self) -> Database:
-        if self.db is None:
-            return self.connect()
-        return self.db
-
-    def ping(self) -> bool:
-        try:
-            self.get_db().command("ping")
-            return True
-        except PyMongoError:
-            return False
-
-    def ensure_indexes(self) -> None:
-        if self.db is None:
-            return
-        self.db.users.create_index([("vault_id", ASCENDING)], unique=True)
-        self.db.users.create_index([("username_lower", ASCENDING)], unique=True)
-        self.db.sessions.create_index([("token_hash", ASCENDING)], unique=True)
-        self.db.sessions.create_index([("user_id", ASCENDING)])
-        self.db.sessions.create_index([("last_activity_at", DESCENDING)])
-        self.db.files.create_index(
-            [("user_id", ASCENDING), ("is_trashed", ASCENDING), ("entry_date", DESCENDING)]
-        )
-        self.db.files.create_index([("user_id", ASCENDING), ("category_id", ASCENDING)])
-        self.db.files.create_index([("user_id", ASCENDING), ("upload_at", DESCENDING)])
-        self.db.files.create_index([("storage_key", ASCENDING)], unique=True)
-        self.db.categories.create_index(
-            [("user_id", ASCENDING), ("slug", ASCENDING)], unique=True
-        )
-        self.db.notes.create_index([("user_id", ASCENDING), ("entry_date", DESCENDING)])
-        self.db.audit_logs.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
-
-    def close(self) -> None:
-        if self.client is not None:
-            self.client.close()
-            self.client = None
-            self.db = None
-
-
-db_manager = DatabaseManager()
-
-
-def get_db() -> Database:
-    return db_manager.get_db()
 
 
 # ---------------------------------------------------------------------------
