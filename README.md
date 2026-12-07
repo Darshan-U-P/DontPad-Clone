@@ -72,12 +72,19 @@ pytest tests/test_vault.py -v
 ```
 
 
-## SQLite configuration
+## Database configuration
 
-DontPad-Clone uses Python's built-in `sqlite3` module. No database server, ORM, or database driver installation is required. The database is created automatically at the path configured by `SQLITE_DB_PATH` (default: `./dontpad.sqlite3`).
+Local development uses SQLite through Python's built-in `sqlite3`. Vercel uses a persistent Turso/libSQL database so accounts, sessions, categories, notes, and file metadata are shared across serverless instances and survive function restarts.
 
-The application creates six tables: `vault_users`, `vault_sessions`, `vault_files`, `vault_categories`, `vault_notes`, and `vault_audit_logs`. Existing document-shaped records are stored as JSON text to preserve current application behavior.
+### Vercel setup
 
-For Docker, the Compose file persists the SQLite database and encrypted files in named volumes.
+1. Create a database in the [Turso dashboard](https://turso.tech/).
+2. Copy its database URL (for example, `libsql://your-db-name-your-org.turso.io`) and generate an auth token.
+3. In Vercel → Project → Settings → Environment Variables, add:
+   - `TURSO_DATABASE_URL`
+   - `TURSO_AUTH_TOKEN`
+4. Add both variables to Production (and Preview if required), then redeploy.
 
-**Vercel limitation:** Vercel Functions have ephemeral filesystems. A SQLite file written by a function is not durable or reliably shared between instances. SQLite is suitable for local development or a single persistent server with a mounted disk, but not as the production database for this Vercel deployment. Use a persistent external database if Vercel hosting is required.
+The application intentionally refuses to start on Vercel without both values. It will not silently fall back to `/tmp`, because that causes accounts to appear to be deleted when serverless instances are recycled.
+
+**Important:** encrypted file contents still use the configured storage backend. For durable file uploads on Vercel, configure a persistent object-storage backend (such as Vercel Blob); storing only the database metadata in Turso does not make local files persistent.
