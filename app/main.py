@@ -201,7 +201,7 @@ def health_check():
     ok = db_manager.ping()
     return {
         "status": "ok" if ok else "degraded",
-        "sqlite": "connected" if ok else "unreachable",
+        "database": db_manager.backend if ok else "unreachable",
         "storage_backend": settings.storage_backend,
     }
 
