@@ -1,6 +1,6 @@
 # SECRET VAULT — Pure Python Private Digital Locker & Diary
 
-A complete, responsive personal digital locker and date-based digital diary built **100% in Python** (**FastAPI + Jinja2 + CSS3 + PostgreSQL (JSONB) + AES-256-GCM**) with **zero JavaScript and zero `node_modules`**.
+A complete, responsive personal digital locker and date-based digital diary built **100% in Python** (**FastAPI + Jinja2 + CSS3 + SQLite (Python built-in sqlite3) + AES-256-GCM**) with **zero JavaScript and zero `node_modules`**.
 
 ---
 
@@ -27,7 +27,7 @@ A complete, responsive personal digital locker and date-based digital diary buil
 ├── app/
 │   ├── __init__.py
 │   ├── core.py                 # Config, scrypt auth, AES-256-GCM storage, helpers
-│   ├── database.py             # PostgreSQL / SQLAlchemy JSONB persistence adapter
+│   ├── database.py             # SQLite / built-in sqlite3 persistence adapter
 │   ├── main.py                 # FastAPI web routes & streaming endpoints
 │   ├── static/style.css        # Dark/light glassmorphism theme & CSS animations
 │   └── templates/              # Jinja2 HTML templates (10 pages)
@@ -44,7 +44,7 @@ cd /d c:\Users\dhanu\OneDrive\Pictures\Desktop\Dontpad
 python run.py
 ```
 
-`run.py` starts SECRET VAULT at **http://127.0.0.1:8000**. PostgreSQL must be running and configured through `DATABASE_URL`.
+`run.py` starts SECRET VAULT at **http://127.0.0.1:8000**. SQLite is created automatically at `dontpad.sqlite3`; no database server is needed.
 
 *(First time on a fresh machine, run `pip install -r requirements.txt` first.)*
 
@@ -72,19 +72,12 @@ pytest tests/test_vault.py -v
 ```
 
 
-## PostgreSQL configuration
+## SQLite configuration
 
-The fresh-install backend uses PostgreSQL as its only database. It creates these PostgreSQL tables on first connection:
+DontPad-Clone uses Python's built-in `sqlite3` module. No database server, ORM, or database driver installation is required. The database is created automatically at the path configured by `SQLITE_DB_PATH` (default: `./dontpad.sqlite3`).
 
-- `vault_users`
-- `vault_sessions`
-- `vault_files`
-- `vault_categories`
-- `vault_notes`
-- `vault_audit_logs`
+The application creates six tables: `vault_users`, `vault_sessions`, `vault_files`, `vault_categories`, `vault_notes`, and `vault_audit_logs`. Existing document-shaped records are stored as JSON text to preserve current application behavior.
 
-Each table stores the existing application document in a PostgreSQL `JSONB` column. This preserves nested settings and audit metadata while moving persistence off MongoDB. It is a compatibility-oriented PostgreSQL schema, not yet a fully normalized relational redesign.
+For Docker, the Compose file persists the SQLite database and encrypted files in named volumes.
 
-Set `DATABASE_URL` to a PostgreSQL connection string. For Vercel, use a managed PostgreSQL provider and its pooled connection URL where available. Add `DATABASE_URL`, `VAULT_SECRET_KEY`, and `COOKIE_SECURE=true` to the Vercel Production and Preview environments.
-
-**Deployment limitation:** file bytes still use the existing local encrypted-storage adapter. Vercel's filesystem is ephemeral, so do not use this branch for a production vault until the separate private Vercel Blob storage adapter is implemented and tested. Connecting a Blob store in Vercel does not automatically move file storage.
+**Vercel limitation:** Vercel Functions have ephemeral filesystems. A SQLite file written by a function is not durable or reliably shared between instances. SQLite is suitable for local development or a single persistent server with a mounted disk, but not as the production database for this Vercel deployment. Use a persistent external database if Vercel hosting is required.
