@@ -69,7 +69,7 @@ async def lifespan(app: FastAPI):
     try:
         db_manager.connect()
     except Exception as exc:
-        print(f"[SECRET VAULT] Warning: PostgreSQL connection deferred ({exc})")
+        print(f"[SECRET VAULT] Warning: SQLite initialization deferred ({exc})")
     yield
     db_manager.close()
 
@@ -201,7 +201,7 @@ def health_check():
     ok = db_manager.ping()
     return {
         "status": "ok" if ok else "degraded",
-        "postgresql": "connected" if ok else "unreachable",
+        "sqlite": "connected" if ok else "unreachable",
         "storage_backend": settings.storage_backend,
     }
 
