@@ -72,12 +72,24 @@ pytest tests/test_vault.py -v
 ```
 
 
-## SQLite configuration
+## Database configuration
 
-DontPad-Clone uses Python's built-in `sqlite3` module. No database server, ORM, or database driver installation is required. The database is created automatically at the path configured by `SQLITE_DB_PATH` (default: `./dontpad.sqlite3`).
+DontPad-Clone keeps its document-shaped collection interface and supports two database modes:
 
-The application creates six tables: `vault_users`, `vault_sessions`, `vault_files`, `vault_categories`, `vault_notes`, and `vault_audit_logs`. Existing document-shaped records are stored as JSON text to preserve current application behavior.
+- **Local development:** Python's built-in `sqlite3`, stored at `SQLITE_DB_PATH` (default: `./dontpad.sqlite3`).
+- **Vercel production:** Turso Cloud using the pure-Python `turso_serverless` DB-API driver over HTTP.
 
-For Docker, the Compose file persists the SQLite database and encrypted files in named volumes.
+Set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in Vercel Project Settings → Environment Variables (Production and Preview). The app creates its six collection tables automatically on first connection. If Vercel is detected and Turso credentials are missing, startup fails with a clear configuration error instead of silently using an ephemeral `/tmp` database.
 
-**Vercel limitation:** Vercel Functions have ephemeral filesystems. A SQLite file written by a function is not durable or reliably shared between instances. SQLite is suitable for local development or a single persistent server with a mounted disk, but not as the production database for this Vercel deployment. Use a persistent external database if Vercel hosting is required.
+For local development, leave the Turso variables unset and use the standard-library SQLite database. Install dependencies with `pip install -r requirements.txt`.
+
+### Vercel deployment
+
+1. Create a Turso database in the Turso dashboard or CLI.
+2. Generate a database auth token.
+3. Add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to the Vercel project for Production and Preview.
+4. Redeploy the project.
+5. Verify `/api/health` reports `"status": "ok"` and `"database": "turso"`.
+
+**Important:** This database change makes accounts, sessions, notes, and file metadata persistent across Vercel function instances. The encrypted file payload adapter is still local in this revision; for durable file uploads on Vercel, configure a persistent object-storage adapter such as Vercel Blob before using uploads in production. Files previously written to Vercel `/tmp` are not migrated by this change.
+
