@@ -163,8 +163,19 @@ class Cursor:
 
     def sort(self, key_or_list, direction: int = 1):
         fields = key_or_list if isinstance(key_or_list, list) else [(key_or_list, direction)]
+        def sortable(value):
+            if value is _MISSING:
+                return (0, 0, "")
+            if value is None:
+                return (1, 0, "")
+            if isinstance(value, datetime):
+                return (1, 1, value.isoformat())
+            if isinstance(value, (int, float, bool)):
+                return (1, 2, float(value))
+            return (1, 3, str(value))
+
         for key, order in reversed(fields):
-            self.docs.sort(key=lambda d: (_path(d, key) is _MISSING, _path(d, key)), reverse=order < 0)
+            self.docs.sort(key=lambda d: sortable(_path(d, key)), reverse=order < 0)
         return self
 
     def limit(self, count: int):
