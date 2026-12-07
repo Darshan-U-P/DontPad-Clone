@@ -26,7 +26,10 @@ load_dotenv(BASE_DIR / ".env")
 class Settings(BaseModel):
     storage_backend: str = os.getenv("STORAGE_BACKEND", "local")
     vault_storage_path: Path = Path(
-        os.getenv("VAULT_STORAGE_PATH", str(BASE_DIR / "vault_storage"))
+        os.getenv(
+            "VAULT_STORAGE_PATH",
+            "/tmp/vault_storage" if os.getenv("VERCEL") else str(BASE_DIR / "vault_storage"),
+        )
     )
     vault_secret_key: str = os.getenv(
         "VAULT_SECRET_KEY", "dev-insecure-fallback-change-in-env-immediately"
@@ -48,7 +51,10 @@ class Settings(BaseModel):
 settings = Settings()
 if not settings.vault_storage_path.is_absolute():
     settings.vault_storage_path = (BASE_DIR / settings.vault_storage_path).resolve()
-settings.vault_storage_path.mkdir(parents=True, exist_ok=True)
+# Vercel's deployment bundle is read-only. LocalEncryptedStorage creates this
+# directory at runtime; on Vercel the default is the writable, ephemeral /tmp.
+if not os.getenv("VERCEL"):
+    settings.vault_storage_path.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
