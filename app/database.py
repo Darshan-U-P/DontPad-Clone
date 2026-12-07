@@ -339,7 +339,7 @@ class DatabaseManager:
                     if isinstance(user.get("created_at"), datetime) else user.get("created_at"),
                 })
 
-            configured = os.getenv("ACCOUNT_REGISTRY_PATH", "/tmp/accounts.json" if os.getenv("VERCEL") else "./data/accounts.json")
+            configured = os.getenv("ACCOUNT_REGISTRY_PATH", "./account/accounts.json")
             registry_path = Path(configured).expanduser()
             if not registry_path.is_absolute():
                 registry_path = Path(__file__).resolve().parent.parent / registry_path
