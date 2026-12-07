@@ -297,6 +297,9 @@ class DatabaseManager:
             path.parent.mkdir(parents=True, exist_ok=True)
             self.path = str(path)
         with self.connection() as conn:
+            if self.path != ":memory:":
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA synchronous=NORMAL")
             for name in Database.COLLECTIONS:
                 conn.execute(f'CREATE TABLE IF NOT EXISTS "vault_{name}" (id TEXT PRIMARY KEY, document TEXT NOT NULL)')
         self.db = Database(self)
@@ -317,7 +320,6 @@ class DatabaseManager:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=30000")
-        if self.path != ":memory:": conn.execute("PRAGMA journal_mode=WAL")
         return _ConnectionContext(conn)
 
     def get_db(self) -> Database:
