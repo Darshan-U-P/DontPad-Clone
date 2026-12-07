@@ -346,7 +346,7 @@ class DatabaseManager:
             registry_path.parent.mkdir(parents=True, exist_ok=True)
             temp_path = registry_path.with_suffix(registry_path.suffix + ".tmp")
             temp_path.write_text(
-                json.dumps({"accounts": accounts}, indent=2, ensure_ascii=False) + "\\n",
+                json.dumps({"accounts": accounts}, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             try:
