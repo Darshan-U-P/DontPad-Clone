@@ -183,6 +183,8 @@ class Collection:
         payload = json.dumps(_encode(doc), separators=(",", ":"), ensure_ascii=False)
         with self.manager.connection() as conn:
             conn.execute(f'INSERT INTO "{self.table}" (id, document) VALUES (?, ?)', (doc["_id"], payload))
+        if self.name == "users":
+            self.manager.write_account_registry()
         return InsertOneResult(ObjectId(doc["_id"]))
 
     def update_one(self, query: dict, changes: dict): return self._update(query, changes, False)
@@ -321,6 +323,41 @@ class DatabaseManager:
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=30000")
         return _ConnectionContext(conn)
+
+    def write_account_registry(self) -> None:
+        """Write a private, non-secret account index beside the SQLite database."""
+        try:
+            with self.connection() as conn:
+                rows = conn.execute('SELECT document FROM "vault_users"').fetchall()
+            accounts = []
+            for row in rows:
+                user = _decode(json.loads(row["document"]))
+                accounts.append({
+                    "vault_id": user.get("vault_id"),
+                    "username": user.get("username"),
+                    "created_at": user.get("created_at").isoformat()
+                    if isinstance(user.get("created_at"), datetime) else user.get("created_at"),
+                })
+
+            configured = os.getenv("ACCOUNT_REGISTRY_PATH", "./data/accounts.json")
+            registry_path = Path(configured).expanduser()
+            if not registry_path.is_absolute():
+                registry_path = Path(__file__).resolve().parent.parent / registry_path
+            registry_path.parent.mkdir(parents=True, exist_ok=True)
+            temp_path = registry_path.with_suffix(registry_path.suffix + ".tmp")
+            temp_path.write_text(
+                json.dumps({"accounts": accounts}, indent=2, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
+            try:
+                os.chmod(temp_path, 0o600)
+            except OSError:
+                pass
+            os.replace(temp_path, registry_path)
+        except Exception as exc:
+            # SQLite remains the source of truth; a registry-write failure must
+            # not roll back a successfully created account.
+            print(f"[SECRET VAULT] Account registry write failed: {exc}")
 
     def get_db(self) -> Database:
         return self.connect() if self.db is None else self.db
